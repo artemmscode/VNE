@@ -2,6 +2,9 @@ import {
   $,
   $$,
   main,
+  base,
+  route,
+  eventUrl,
   h,
   api,
   init,
@@ -83,7 +86,7 @@ const clear = '<button class="link" data-reset>Сбросить фильтры</
 let coords;
 function header() {
   $("header").innerHTML =
-    `<div class="wrap"><a class="brand" href="/">VNE<span>.</span></a><nav>${nav.map(([url, label, i]) => `<a href="${url}" class="${url === path ? "active" : ""}">${icon(i)}${label}</a>`).join("")}</nav><button id="city">${icon("map-pin")}${h(city.name)}${icon("chevron-down")}</button><a class="primary" href="/submit">${icon("plus")}Добавить событие</a><button class="mobile" id="alerts" aria-label="Обновления">${icon("bell")}</button></div>`;
+    `<div class="wrap"><a class="brand" href="${route("/")}">VNE<span>.</span></a><nav>${nav.map(([url, label, i]) => `<a href="${route(url)}" class="${url === path ? "active" : ""}">${icon(i)}${label}</a>`).join("")}</nav><button id="city">${icon("map-pin")}${h(city.name)}${icon("chevron-down")}</button>${base ? '<span class="demo-label">Демо</span>' : `<a class="primary" href="/submit">${icon("plus")}Добавить событие</a>`}<button class="mobile" id="alerts" aria-label="Обновления">${icon("bell")}</button></div>`;
   $("#city").onclick = () =>
     popup(
       "Твой город",
@@ -100,12 +103,12 @@ function header() {
       (await api("events?city=" + city.slug + "&sort=new&limit=5")).items
         .map(
           (e) =>
-            `<a class="choice" href="/event/${encodeURIComponent(e.slug)}">${h(e.title)} ${date(e, true)}</a>`,
+            `<a class="choice" href="${eventUrl(e)}">${h(e.title)} ${date(e, true)}</a>`,
         )
         .join("") || "Пока нет обновлений",
     );
   $("footer").innerHTML =
-    `<span>VNE. Жизнь происходит вне дома.</span><a href="/profile">Профиль</a><a href="/submit">Добавить событие</a><a href="/privacy">Конфиденциальность</a>`;
+    `<span>VNE. Жизнь происходит вне дома.</span><a href="${route("/profile")}">Профиль</a>${base ? "" : '<a href="/submit">Добавить событие</a>'}<a href="${route("/privacy")}">Конфиденциальность</a>`;
   icons();
 }
 document.addEventListener("click", (ev) => {
@@ -115,7 +118,7 @@ document.addEventListener("click", (ev) => {
   if (d.city) {
     store("city", d.city);
     q.set("city", d.city);
-    location.href = (path.startsWith("/event/") ? "/" : path) + "?" + q;
+    location.href = route(path.startsWith("/event/") ? "/" : path) + "?" + q;
   }
   if (d.like) {
     let id = +d.like,
@@ -179,7 +182,7 @@ ${f("free", "Бесплатно", "checkbox")}${f("sort", "Сортировка"
   );
   $("#clear").onclick = () => {
     dialog.close();
-    location.href = path + "?city=" + city.slug;
+    location.href = route(path) + "?city=" + city.slug;
   };
   $("#filters").onsubmit = (e) => {
     e.preventDefault();
@@ -256,7 +259,7 @@ ${home ? '<div id="focus" class="skeleton"></div>' : ""}</section>
     const value = $("#query").value.trim();
     if (value) q.set("q", value);
     else q.delete("q");
-    if (path === "/") location.href = "/search?" + q;
+    if (path === "/") location.href = route("/search") + "?" + q;
     else refresh();
   };
   $("#findEvents").onclick = submitSearch;
@@ -318,7 +321,7 @@ async function refresh() {
   if (version !== serial) return;
   const home = path === "/" && ![...q.keys()].some((k) => k !== "city");
   if (q.size || path !== "/") q.set("city", city.slug);
-  history.replaceState(null, "", path + (q.size ? "?" + q : ""));
+  history.replaceState(null, "", route(path) + (q.size ? "?" + q : ""));
   $$(".hero").forEach((el) => el.classList.toggle("browsing", !home));
   $$("[data-key]").forEach((b) => {
     const on = (q.get(b.dataset.key) || "") === b.dataset.val;
@@ -378,7 +381,7 @@ async function refresh() {
       if (version !== serial) return;
       const lead = week.items.length ? week.items : newest.items;
       feature(lead.slice(0, 4), newest.total);
-      const more = `<a class="link" href="/search?city=${city.slug}">Все события ${icon("arrow-up-right")}</a>`;
+      const more = `<a class="link" href="${route("/search")}?city=${city.slug}">Все события ${icon("arrow-up-right")}</a>`;
       const prefs = `<button class="link" data-preferences>${icon("sliders-horizontal")}${load("chosen", false) ? "Настроить" : "Выбрать интересы"}</button>`;
       const first = lead.slice(1, 5);
       const other = rec.items.filter(
@@ -399,7 +402,7 @@ async function refresh() {
         block(
           "Планы на выходные",
           weekend.items.slice(-3),
-          `<a class="link" href="/search?city=${city.slug}&date=weekend">Все выходные ${icon("arrow-up-right")}</a>`,
+          `<a class="link" href="${route("/search")}?city=${city.slug}&date=weekend">Все выходные ${icon("arrow-up-right")}</a>`,
           "collection",
         ) +
         block("Сегодня вечером", evening.items.slice(0, 4), "", "compact") +
@@ -414,7 +417,10 @@ async function refresh() {
           : "") +
         (newest.total
           ? ""
-          : '<p>Пока нет событий в этом городе.</p><a class="link" href="/submit">Добавить событие</a>');
+          : "<p>Пока нет событий в этом городе.</p>" +
+            (base
+              ? ""
+              : '<a class="link" href="/submit">Добавить событие</a>'));
     } else {
       let { items, total } = await fetchList();
       if (version !== serial) return;
@@ -454,14 +460,14 @@ async function refresh() {
   }
 }
 async function detail() {
-  const e = await api("events/" + location.pathname.split("/").pop());
+  const e = await api("events/" + path.split("/").pop());
   city = cities.find((c) => c.id === e.cityId);
   header();
-  main.innerHTML = `<a class="back" href="/?city=${city.slug}">${icon("arrow-left")} Афиша</a><div class="detail"><img src="${h(e.imageUrl || "/assets/hero.webp")}" alt=""><section><div class="micro">${h(e.sourceName)} · ${date(e, true)}${e.endDate ? " — " + new Date(e.endDate).toLocaleString("ru", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: e.timezone }) : ""}${age(e)}</div><h1>${h(e.title)}</h1><address>${icon("map-pin")}<div><b>${h([e.venue, e.city].filter(Boolean).join(" · "))}</b><div>${h(e.address || "Точный адрес не указан")}</div></div></address><h2>${price(e)} ${e.priceMax != null && e.priceMin != null && e.priceMax > e.priceMin ? " до " + e.priceMax + " ₽" : ""}</h2>
+  main.innerHTML = `<a class="back" href="${route("/")}?city=${city.slug}">${icon("arrow-left")} Афиша</a><div class="detail"><img src="${h(e.imageUrl || base + "/assets/hero.webp")}" alt=""><section><div class="micro">${h(e.sourceName)} · ${date(e, true)}${e.endDate ? " — " + new Date(e.endDate).toLocaleString("ru", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: e.timezone }) : ""}${age(e)}</div><h1>${h(e.title)}</h1><address>${icon("map-pin")}<div><b>${h([e.venue, e.city].filter(Boolean).join(" · "))}</b><div>${h(e.address || "Точный адрес не указан")}</div></div></address><h2>${price(e)} ${e.priceMax != null && e.priceMin != null && e.priceMax > e.priceMin ? " до " + e.priceMax + " ₽" : ""}</h2>
 <p>${h(e.description)}</p>
 ${e.organizer ? "<p>Организатор — " + h(e.organizer) + "</p>" : ""}${e.ad ? "<p>Реклама · " + h(e.advertiser) + " " + h(e.erid) + "</p>" : ""}
 <div class="row">${e.ticketUrl && !e.demo ? '<a class="primary" href="/go/' + e.id + '" target="_blank" rel="noopener">Купить билет ↗</a>' : ""}${favorite(e, true)}<button class="pill" id="share">${icon("share-2")}Поделиться</button></div>
-<p>${e.sourceUrl ? '<a class="link" href="' + h(e.sourceUrl) + '" rel="noopener" target="_blank">Источник ↗</a> · ' : ""}Обновлено ${new Date(e.updatedAt).toLocaleDateString("ru")}</p><button class="link" id="report">Сообщить об ошибке</button></section></div><div id="related"></div>`;
+<p>${e.sourceUrl ? '<a class="link" href="' + h(e.sourceUrl) + '" rel="noopener" target="_blank">Источник ↗</a> · ' : ""}Обновлено ${new Date(e.updatedAt).toLocaleDateString("ru")}</p>${base ? "" : '<button class="link" id="report">Сообщить об ошибке</button>'}</section></div><div id="related"></div>`;
   if (e.latitude != null) showMap(city, [e], false);
   $("#share").onclick = async () => {
     if (navigator.share)
@@ -471,23 +477,24 @@ ${e.organizer ? "<p>Организатор — " + h(e.organizer) + "</p>" : ""}
       toast("Ссылка скопирована");
     }
   };
-  $("#report").onclick = () => {
-    popup(
-      "Что исправить?",
-      '<form id="issue"><textarea required maxlength="1000"></textarea><button class="primary">Отправить</button></form>',
-    );
-    $("#issue").onsubmit = async (ev) => {
-      ev.preventDefault();
-      await api("reports", {
-        eventId: e.id,
-        message: $("#issue textarea").value,
-      });
-      dialog.close();
-      toast("Спасибо за сообщение");
+  if (!base)
+    $("#report").onclick = () => {
+      popup(
+        "Что исправить?",
+        '<form id="issue"><textarea required maxlength="1000"></textarea><button class="primary">Отправить</button></form>',
+      );
+      $("#issue").onsubmit = async (ev) => {
+        ev.preventDefault();
+        await api("reports", {
+          eventId: e.id,
+          message: $("#issue textarea").value,
+        });
+        dialog.close();
+        toast("Спасибо за сообщение");
+      };
     };
-  };
   icons();
-  api("analytics/view", { eventId: e.id }).catch(console.warn);
+  if (!base) api("analytics/view", { eventId: e.id }).catch(console.warn);
   $("#related").innerHTML = block(
     "Похожие события",
     await api("events/" + e.id + "/related"),
@@ -509,7 +516,12 @@ async function start() {
     main.innerHTML =
       "<h1>Профиль</h1><p>Настройки хранятся на этом устройстве.</p><p>" +
       h(load("interests").join(" · ")) +
-      '</p><div class="row"><button class="pill" data-preferences>Мои интересы и бюджет</button><a href="/submit" class="primary">Добавить событие</a></div>';
+      '</p><div class="row"><button class="pill" data-preferences>Мои интересы и бюджет</button>' +
+      (base ? "" : '<a href="/submit" class="primary">Добавить событие</a>') +
+      "</div>";
+  else if (base && path === "/privacy")
+    main.innerHTML =
+      '<article class="form"><h1>Конфиденциальность</h1><p>Это демоверсия на GitHub Pages. Все события и площадки условные. Город, избранное и интересы сохраняются в браузере. Чтобы удалить их, очистите данные сайта.</p><p>Фильтр «Рядом» использует геопозицию на устройстве. Для отображения карты браузер загружает тайлы OpenStreetMap. Приём заявок отключён.</p></article>';
   else if (path === "/privacy")
     main.innerHTML = `<article class="form"><h1>Конфиденциальность</h1><p>Город, избранное, интересы и бюджет сохраняются только в этом браузере. Чтобы удалить их, очисти данные сайта.</p><p>При выборе «Рядом» координаты передаются серверу для расчёта расстояния и не записываются в базу. При открытии карты браузер запрашивает тайлы у OpenStreetMap. При загрузке внешних обложек их владельцы могут видеть IP-адрес.</p><p>Контакт из заявки нужен редактору для проверки события, он не публикуется. Остальные поля и обложка предназначены для публикации. Не указывай личные сведения в описании. Мы сохраняем время просмотров и переходов без идентификатора посетителя.</p><p>Для исправления или удаления данных обратись к администратору экземпляра VNE. В локальном деморежиме используй тестовые контакты.</p></article>`;
   else if (path === "/submit") {
@@ -528,5 +540,7 @@ async function start() {
 start().catch((e) => {
   console.error(e);
   main.innerHTML =
-    "<p>" + h(e.message) + '</p><a class="link" href="/">К афише ↗</a>';
+    "<p>" +
+    h(e.message) +
+    `</p><a class="link" href="${route("/")}">К афише ↗</a>`;
 });

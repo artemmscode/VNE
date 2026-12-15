@@ -1,4 +1,4 @@
-import { $, h, price, date } from "./ui.js";
+import { $, h, price, date, eventUrl } from "./ui.js";
 let map;
 export function showMap(city, items, list, coords) {
   if (map) map.remove();
@@ -72,7 +72,7 @@ export function showMap(city, items, list, coords) {
       title: e.title,
       icon: L.divIcon({ className: "pin", iconSize: [22, 22] }),
     }).bindPopup(
-      `<a href="/event/${encodeURIComponent(e.slug)}"><b>${h(e.title)}</b><br>${date(e, true)} · ${price(e)}<br>${h(e.venue)} ↗</a>`,
+      `<a href="${eventUrl(e)}"><b>${h(e.title)}</b><br>${date(e, true)} · ${price(e)}<br>${h(e.venue)} ↗</a>`,
     );
     group.addLayer(marker);
     if (list) {

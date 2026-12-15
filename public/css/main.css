@@ -1591,3 +1591,14 @@ th {
     transition: none !important;
   }
 }
+.demo-label {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+@media (max-width: 540px) {
+  .wrap:has(.demo-label) { gap: 8px; }
+  .wrap:has(.demo-label) #city { max-width: 45vw; }
+}

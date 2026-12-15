@@ -1,6 +1,6 @@
 import { cities, save, run, transaction } from "../server/db.js";
 import { DateTime } from "luxon";
-const rows = [
+export const rows = [
   [
     "NO SIGNAL",
     "techno",

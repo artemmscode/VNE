@@ -18,11 +18,20 @@ export let likes = load("likes"),
   cities = [],
   cats = [],
   sources = [];
-export const path = location.pathname.replace(/\/$/, "") || "/",
+export const base = document.documentElement.dataset.pages || "";
+export const route = (path) =>
+  base && path !== "/" ? base + path + "/" : base + path;
+export const eventUrl = (e) => route("/event/" + encodeURIComponent(e.slug));
+export const path =
+    location.pathname.slice(base.length).replace(/\/$/, "") || "/",
   q = new URLSearchParams(location.search);
 let csrf = "",
   timer;
 export async function api(route, body, method = body ? "POST" : "GET") {
+  if (base) {
+    if (method !== "GET") throw Error("Для записи данных нужен сервер VNE");
+    return (await import("./catalog.js")).readCatalog(route);
+  }
   const file = body instanceof File;
   const r = await fetch("/api/" + route, {
     method,
@@ -89,9 +98,9 @@ export const age = (e) =>
 export const favorite = (e, big = false) =>
   `<button aria-label="В избранное" aria-pressed="${likes.includes(e.id)}" class="heart ${big ? "pill" : "float"}" data-like="${e.id}">${icon("heart")}${big ? "<span>" + (likes.includes(e.id) ? "Сохранено" : "В избранное") + "</span>" : ""}</button>`;
 function eventPhoto(e, large = false) {
-  const img = e.imageUrl || "/assets/hero.webp";
+  const img = e.imageUrl || base + "/assets/hero.webp";
   const responsive =
-    !large && /^\/assets\/\d+\.webp$/.test(img)
+    !large && /\/assets\/\d+\.webp$/.test(img)
       ? `srcset="${img.replace(".webp", "s.webp")} 360w, ${img} 760w" sizes="(max-width:680px) 46vw, (max-width:1080px) 30vw, 24vw"`
       : "";
   return `<img ${large ? 'fetchpriority="high"' : 'loading="lazy"'} src="${h(img)}" ${responsive} alt="">`;
@@ -100,7 +109,7 @@ const category = (e) => h(cats.find((c) => c.id === e.category)?.name);
 const promo = (e) =>
   e.ad ? `<small>Реклама · ${h(e.advertiser)} ${h(e.erid)}</small>` : "";
 export function spotlight(e) {
-  return `<article class="feature"><a href="/event/${encodeURIComponent(e.slug)}">
+  return `<article class="feature"><a href="${eventUrl(e)}">
 ${eventPhoto(e, true)}
 <span class="flag">${icon("radio")} В фокусе</span>
 <div class="caption"><div class="micro">${category(e)} · ${date(e, true)}${age(e)}</div>
@@ -116,7 +125,7 @@ export function card(e, preview = false) {
       month: "short",
     })
     .replace(/\.$/, "");
-  return `<article class="card" data-id="${e.id}"><a ${preview ? "" : 'href="/event/' + encodeURIComponent(e.slug) + '"'}>
+  return `<article class="card" data-id="${e.id}"><a ${preview ? "" : 'href="' + eventUrl(e) + '"'}>
 <div class="cover">${eventPhoto(e)}<time datetime="${h(e.startDate)}">${day}</time></div>
 <div class="copy">
 <div class="micro">${category(e)} <span>/</span> ${date(e)}${age(e)}</div>
@@ -265,7 +274,7 @@ document.addEventListener(
       ev.target.matches?.("img:not(.leaflet-tile)") &&
       !ev.target.src.endsWith("/assets/hero.webp")
     )
-      ev.target.src = "/assets/hero.webp";
+      ev.target.src = base + "/assets/hero.webp";
   },
   true,
 );

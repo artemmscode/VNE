@@ -7,6 +7,7 @@
     "test": "tests"
   },
   "scripts": {
+    "pages": "node scripts/pages.js",
     "test": "node --test",
     "start": "node --env-file-if-exists=.env server/index.js",
     "admin": "node --env-file-if-exists=.env scripts/admin.js",
